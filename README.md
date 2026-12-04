@@ -1,211 +1,164 @@
-# 🌸 FlavorCraft — Personal Recipe Recommender
+# FlavorCraft — Personal Recipe Recommender & Culinary Planner
 
-A production-quality, local recipe recommendation engine and culinary planner built with a **modern aesthetic React frontend**, a **FastAPI REST API**, local **SQLite** database, and **scikit-learn**.
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-Local-003B57?style=flat-square&logo=sqlite&logoColor=white)
+![Tests](https://img.shields.io/badge/Tests-32%20Passing-22C55E?style=flat-square)
 
-FlavorCraft matches what is currently inside your pantry with authentic public recipes (Food.com & Indian Food 101), uses community Bayesian rating priors, and continuously learns your personalized taste profile through your ratings, favorites, and cooking history.
+**FlavorCraft** is a local-first recipe recommendation engine and culinary planner built with a **React + Vite** frontend, a **FastAPI** REST backend, **SQLite** persistence, and a **scikit-learn** hybrid ranking pipeline.
 
----
-
-## 💅 Aesthetic "Girly-Coded" React UI
-
-The application features a chic, modern interface:
-- **Soft Pastel Rose & Rose Gold Palette**: Subtle gradients, blush cards, glassmorphic navigation.
-- **Editorial Typography**: Styled with *Playfair Display* serif headings and clean *Plus Jakarta Sans* body text.
-- **Micro-Interactions**: Hover lifts, smooth tab transitions, recipe cards with visual match percentages, dietary pills, and interactive pantry management.
+It matches ingredients currently in your pantry against **5,132+ real public recipes** from **Food.com** and **Indian Food 101**, extracts real nutrition macros, enforces strict dietary and allergen boundaries, and learns your personal taste profile from star ratings, saved favorites, and cooking history.
 
 ---
 
-## 🌟 Key Features
+## Key Capabilities
 
-1. **Hands-Free "Cook Mode" & Audio Step Timers**:
-   - Focus modal with extra-large typography for reading across your kitchen counter.
-   - Automatically detects step durations (e.g. "simmer for 15 minutes") and launches a 1-click countdown timer with an audio chime when finished.
-   - Interactive step progression with checkboxes and progress bar.
+### Intelligent Pantry Matching & Discovery
+- **1-Click Missing-to-Available Sync**: Click any missing ingredient chip on a recipe card or detail modal to move it directly into your pantry, optimistically recalibrating match percentages on the spot.
+- **Live Ingredient Autocomplete**: Instant suggestions powered by normalized dataset ingredients on both recipe search (`/` shortcut) and pantry entry.
+- **Strict Diet & Word-Boundary Allergy Safety**: Enforces Vegetarian, Vegan, and Non-Vegetarian constraints along with word-boundary allergen exclusions (e.g., excluding `egg` never blocks `eggplant`).
+- **Culinary Synonym Awareness**: Automatically resolves regional ingredient synonyms (`cilantro` / `coriander`, `curd` / `yogurt`, `scallion` / `green onion`, `aubergine` / `eggplant`).
+- **Sort & Quick Filters**: Filter by *All*, *Ready Now (<=2 missing)*, or *Favorites*, and sort by *Best Match %*, *Fastest Prep*, *Fewest Missing*, or *Lowest Calories*.
 
-2. **Dynamic Serving Size Scaler**:
-   - Stepper (`[-] 2 Servings [+]`) in recipe details and cook mode that dynamically recalibrates quantities in ingredients.
-
-3. **Smart Ingredient Substitution Engine**:
-   - Built-in culinary fallback guide for missing ingredients (e.g., buttermilk, paneer, cream, spices).
-
-4. **Zero-Waste Pantry & Expiry Tracker**:
-   - Track days left until expiration on pantry items with "Use First" priority flags that boost matching recipes.
-
-5. **Multi-Theme Palate ("Blush Rose" & "Cozy Kitchen")**:
-   - Switch effortlessly between signature Blush Rose and candlelit warm amber Cozy Kitchen.
-
-6. **Instant Export & Printable Menus**:
-   - 1-click WhatsApp share and formatted Markdown checklist copy for Notes/Tasks.
-   - Print stylesheet for printing the 7-day meal plan directly to paper or PDF.
-
-7. **Pantry-Based Recipe Matching**:
-   - Enter what you have in your kitchen or load your stored pantry items.
-   - Computes ingredient coverage ratio, matched ingredients (green chips), and missing items (red chips).
-   - Strict filter for allergies or excluded ingredients configured in Settings.
-
-8. **Hybrid Recommendation Engine**:
-   - **Pantry Match Score ($S_{\text{pantry}}$)**: Overlap of pantry items with normalized recipe ingredients.
-   - **Content Vector Similarity ($S_{\text{text}}$)**: Fast TF-IDF vectorizer (default) or dense semantic embeddings via `sentence-transformers` (`all-MiniLM-L6-v2`).
-   - **Personal Taste Learning ($S_{\text{taste}}$)**: Automatically adapts to your preferences when you rate recipes (1-5 stars), bookmark favorites, or log cooked meals.
-   - **Empirical Bayesian Prior ($S_{\text{global}}$)**: Smooths Food.com community ratings to prevent small-sample bias.
-   - **Strict Dietary Enforcement**: Filter strictly for Vegetarian, Vegan, or Non-Vegetarian.
-   - **Prep Time Caps**: Defaults to 30 minutes on weekdays.
-
-3. **Weekly Meal Planner**:
-   - Auto-generates a balanced 7-day lunch & dinner schedule.
-   - Ensures cuisine diversity across the week.
-   - 1-click button to consolidate missing ingredients for the whole week directly into your shopping list.
-
-4. **Interactive Pantry & Grocery Management**:
-   - Categorized inventory (Produce, Dairy, Spices, Staples, Grains).
-   - 1-click starter packs for North Indian, South Indian, and Continental staples.
-   - Interactive shopping checklist.
-
-5. **Taste Analytics**:
-   - Interactive donut chart of your top cuisines.
-   - Rating distribution (1 to 5 stars).
-   - Frequency analysis of your most-loved ingredients.
-   - Complete cooking history tracking.
-
-6. **100% Local & Private**:
-   - Real datasets downloaded directly via `kagglehub` (Food.com 1.1M interactions + Indian Food 101).
-   - Uses local SQLite (`recommender.db`).
-   - No external APIs or cloud services required.
+### Kitchen & Meal Planning Workflow
+- **Hands-Free Cook Mode**: Full-screen step-by-step view (`ArrowLeft` / `ArrowRight` navigation) with automatic step-duration detection, live countdown timer, and synthesized Web Audio completion chime.
+- **Dynamic Serving Size Scaler**: Scales mixed fractions, simple fractions, and quantities cleanly across ingredients and nutritional macros.
+- **Real Nutrition & Macro Distribution**: Extracts Food.com `% Daily Value` protein, fat, carbohydrate, and calorie metrics during ETL and renders segmented macro bars.
+- **Zero-Waste Pantry & Grocery List**: Categorized inventory (*Produce*, *Dairy & Eggs*, *Spices*, *Grains*, *Staples*), expiration countdowns with *Use First* recipe boosting, 1-click *Move Bought to Pantry*, and WhatsApp / Markdown checklist export.
+- **7-Day Balanced Meal Planner**: Generates Monday–Sunday lunch/dinner (or breakfast-inclusive) plans honoring weekday prep-time caps, clickable to open full recipes and print-ready (`@media print`).
+- **Taste Diary & Analytics**: Interactive SVG cuisine donut chart, star rating distribution bars, top loved ingredients, and clickable cooking history logs.
+- **Dual Visual Themes**: Switch seamlessly between *Blush Rose* and *Cozy Kitchen* themes, with responsive tablet/mobile layouts and `prefers-reduced-motion` support.
 
 ---
 
-## 🏗️ Project Architecture
+## Hybrid Recommendation Architecture
 
-```
+FlavorCraft ranks candidate recipes with a multi-signal weighted score:
+
+$$S_{\text{final}} = w_1 S_{\text{pantry}} + w_2 S_{\text{taste}} + w_3 S_{\text{text}} + w_4 S_{\text{global}}$$
+
+| Signal | Description |
+| :--- | :--- |
+| **$S_{\text{pantry}}$ (Pantry Coverage)** | Fraction of normalized recipe ingredients matched via exact/token-subset/synonym rules, penalized softly by missing item count and boosted for expiring *Use First* items. |
+| **$S_{\text{taste}}$ (Personal Taste Centroid)** | Cosine similarity between candidate vectors and a weighted centroid built from your 1–5 star ratings, saved favorites, and cooking logs. |
+| **$S_{\text{text}}$ (Content Similarity)** | Sparse TF-IDF bigram similarity (default) or cached `sentence-transformers` (`all-MiniLM-L6-v2`) dense semantic embeddings. |
+| **$S_{\text{global}}$ (Empirical Bayesian Prior)** | Shrinks Food.com community ratings toward the global mean ($m = 10$) via $\frac{v}{v + m} R + \frac{m}{v + m} C$ to prevent small-sample bias. |
+| **Recency Cooldown** | Applies a `0.85x` diversity multiplier to dishes logged as cooked within the past 5 days. |
+
+---
+
+## Project Structure
+
+```text
 recipe-recommender/
-│
-├── server.py             # FastAPI REST backend & static React distributor
-├── data_prep.py          # Data ETL: Kaggle downloader, cleaning, normalization
-├── meal_planner.py       # 7-day meal planner generator
-├── requirements.txt      # Python dependencies
-│
-├── run_react_app.bat     # 1-Click launcher for the React Web App (Port 8000)
-├── run_frontend_dev.bat  # 1-Click launcher for Vite dev server (Port 5173)
-│
-├── frontend/             # Modern React Single Page Application (Vite + Tailwind/CSS)
-│   ├── src/
-│   │   ├── App.jsx       # Chic 6-tab React UI
-│   │   ├── index.css     # Pastel rose & glassmorphic styling
-│   │   └── main.jsx
-│   ├── dist/             # Production-built static assets (served by server.py)
-│   └── package.json
+├── server.py                     # FastAPI REST API + static React asset server
+├── data_prep.py                  # Automated Kaggle ETL (Food.com & Indian Food 101)
+├── meal_planner.py               # 7-day meal planner & consolidated grocery generator
+├── requirements.txt              # Python backend & ML dependencies
+├── run_react_app.bat             # 1-click production launcher (Port 8000)
+├── run_frontend_dev.bat          # 1-click Vite dev launcher with /api proxy (Port 5173)
 │
 ├── db/
-│   ├── __init__.py
-│   └── database.py       # SQLite interface (profiles, pantry, ratings, meal plan)
+│   └── database.py               # SQLite CRUD layer (profile, pantry, ratings, favorites, plan)
 │
 ├── models/
-│   ├── __init__.py
-│   └── recommender.py    # Hybrid recommendation engine
+│   └── recommender.py            # Sparse TF-IDF / dense hybrid recommender engine
+│
+├── frontend/
+│   ├── vite.config.js            # Vite build, LAN host, /api proxy & Vitest config
+│   ├── package.json
+│   └── src/
+│       ├── api.js                # Environment-aware API base URL
+│       ├── App.jsx               # Main 7-tab React application & state orchestration
+│       ├── index.css             # Dual-theme design system, animations & responsive CSS
+│       ├── utils/
+│       │   └── nutrition.js      # Single-pass quantity scaler, real macros & chime audio
+│       ├── components/
+│       │   ├── CookModeModal.jsx
+│       │   ├── CuisineDonutChart.jsx
+│       │   ├── RecipeCard.jsx
+│       │   ├── RecipeDetailModal.jsx
+│       │   ├── RecipeSkeletonGrid.jsx
+│       │   └── StarRating.jsx
+│       └── __tests__/
+│           └── App.test.jsx      # Vitest + React Testing Library unit tests
 │
 ├── data/
-│   ├── recipes.parquet   # Unified cleaned recipe dataset
-│   ├── recipes.csv       # CSV copy for easy inspection
-│   └── recommender.db    # SQLite database (auto-created on first run)
+│   ├── recipes.parquet           # Unified recipe dataset (5,132 recipes)
+│   ├── recipes.csv               # CSV mirror for inspection
+│   └── recommender.db            # Local SQLite database (auto-created, gitignored)
 │
-└── tests/
-    ├── test_database.py     # SQLite CRUD tests
-    ├── test_data_prep.py    # Normalization & schema tests
-    ├── test_recommender.py  # Recommendation algorithm tests
-    ├── test_meal_planner.py # Meal planner & shopping list tests
-    └── test_server.py       # FastAPI REST endpoints & logic tests
+└── tests/                        # Pytest suite (data prep, DB, recommender, planner, API)
 ```
 
 ---
 
-## 🚀 How to Run
+## Quick Start
 
-Double-click `run_react_app.bat` or run:
+### 1. Install Dependencies
+
+**Backend (Python 3.10+):**
 ```bash
-python server.py
-```
-Then visit **`http://127.0.0.1:8000`** in your browser. The FastAPI server hosts both the REST API and the compiled React frontend!
-
----
-
-## 🧪 Running Unit Tests
-
-Run the complete test suite (23 tests):
-```bash
-python -m pytest tests/ -v
-```
-
-### 1. Installation
-
-Clone or open the project folder in your terminal:
-
-```bash
-cd recipe-recommender
+git clone https://github.com/archi-jain13/recipe_recommender.git
+cd recipe_recommender
 python -m pip install -r requirements.txt
 ```
 
-### 2. Kaggle API Token Setup (for Full Food.com & Indian Food Datasets)
+**Frontend (Node.js 18+):**
+```bash
+cd frontend
+npm install
+npm run build
+cd ..
+```
 
-FlavorCraft comes pre-seeded with authentic public recipes so you can use it immediately. To download and parse the full Food.com (~230k recipes) and Indian Food datasets:
+### 2. Run the Application
 
-1. Create a free account at [kaggle.com](https://www.kaggle.com).
-2. Go to **Account Settings** -> **API** section -> click **Create New Token**.
-3. This downloads a file named `kaggle.json`.
-4. Place `kaggle.json` in your user directory:
-   - **Windows**: `C:\Users\<YourUsername>\.kaggle\kaggle.json`
-   - **macOS / Linux**: `~/.kaggle/kaggle.json` (and run `chmod 600 ~/.kaggle/kaggle.json`)
-5. Verify your setup:
-   ```bash
-   python data_prep.py --check-kaggle
-   ```
-6. Run the ETL pipeline to build the dataset:
-   ```bash
-   python data_prep.py --sample 5000   # or without --sample for full dataset
-   ```
-
-### 3. Launching the App
-
-Start the FastAPI + React application:
-
+**Production Mode (FastAPI serving compiled React UI):**
 ```bash
 python server.py
 ```
+Open `http://127.0.0.1:8000` in your browser (or your machine's local IP on port `8000` from a phone/tablet on the same Wi-Fi). On Windows, you can also double-click `run_react_app.bat`.
 
-Open your browser at `http://127.0.0.1:8000`.
-
----
-
-## 🧪 Running Unit Tests
-
-Run the full pytest suite with:
-
-```bash
-python -m pytest tests/ -v
-```
-
-All tests for data preparation, normalization, SQLite persistence, hybrid scoring, and meal planning will execute and verify.
+**Development Mode (Hot Module Reloading):**
+Run `python server.py` in one terminal and `npm run dev` inside `frontend/` (or `run_frontend_dev.bat`) in a second terminal, then visit `http://localhost:5173`.
 
 ---
 
-## 📐 How the Recommender Works (Plain English)
+## Rebuilding the Dataset from Kaggle (Optional)
 
-1. **Ingredient Normalization**:
-   Raw text like `"2 cups chopped Tomatoes"` is stripped of quantities, units (`cups`), and prep adjectives (`chopped`) and singularized to `"tomato"`.
+The repository includes a pre-built 5,132-recipe sample (`data/recipes.parquet`). To regenerate or expand to the full ~230k Food.com dataset:
 
-2. **Pantry Match ($S_{\text{pantry}}$)**:
-   Measures the fraction of recipe ingredients available in your pantry. Missing ingredients incur a soft penalty so recipes with 0-1 missing items rank higher than those with 4+ missing.
+1. Create an API token at [kaggle.com/settings](https://www.kaggle.com/settings) and place `kaggle.json` in `~/.kaggle/kaggle.json` (`C:\Users\<YourUsername>\.kaggle\kaggle.json` on Windows).
+2. Run the ETL pipeline:
+   ```bash
+   python data_prep.py --sample 5000   # omit --sample for full Food.com dataset
+   ```
 
-3. **Personal Taste Learning ($S_{\text{taste}}$)**:
-   Each recipe you rate, bookmark, or cook contributes to your personal user taste vector:
-   - 5-star ratings and favorites provide positive directional pulls.
-   - 1-2 star ratings provide negative pushes.
-   The cosine similarity between your taste centroid and candidate recipes forms $S_{\text{taste}}$.
+---
 
-4. **Global Bayesian Prior ($S_{\text{global}}$)**:
-   Calculates a smoothed rating so a recipe with 1 five-star rating does not unfairly outrank a recipe with 500 four-point-nine star ratings:
-   $$\text{Rating}_{\text{smooth}} = \frac{v}{v + m} R + \frac{m}{v + m} C$$
-   where $v$ is the rating count, $m=10$ is the prior weight, and $C \approx 4.5$ is the dataset mean.
+## Testing & Quality Checks
 
-5. **Final Hybrid Score**:
-   $$S_{\text{final}} = w_1 S_{\text{pantry}} + w_2 S_{\text{taste}} + w_3 S_{\text{text}} + w_4 S_{\text{global}}$$
-   When searching by pantry, ingredient coverage is weighted heavily ($w_1 = 0.45$); on the "For You" feed, your personal taste vector takes primary weight ($w_2 = 0.50$).
+| Suite | Command | Scope |
+| :--- | :--- | :--- |
+| **Backend Tests** | `python -m pytest tests/ -v` | 28 tests covering ETL, SQLite CRUD, safety/allergy filters, scoring, meal planning & API endpoints |
+| **Frontend Tests** | `cd frontend && npm test` | 4 Vitest + Testing Library tests covering macros, fraction scaling, chips & modal controls |
+| **Frontend Lint** | `cd frontend && npm run lint` | `oxlint` static analysis across all React source files |
+| **Frontend Build** | `cd frontend && npm run build` | Production Vite bundle verification |
+
+---
+
+## API Overview
+
+| Method | Endpoint | Purpose |
+| :--- | :--- | :--- |
+| `GET` / `POST` | `/api/profile` | Read or update dietary, cuisine, calorie, prep-time, allergy, theme & model settings |
+| `POST` | `/api/recommend` | Run hybrid pantry + query recommendations |
+| `GET` | `/api/for-you` | Personalized Taste Muse feed |
+| `GET` | `/api/recipes/{recipe_id}` | Fetch single recipe details with live pantry match |
+| `GET` / `POST` / `DELETE` | `/api/pantry` | Manage pantry items, categories, expirations & *Use First* flags |
+| `GET` / `POST` / `DELETE` | `/api/shopping-list` | Manage grocery checklist and purchased items |
+| `GET` / `POST` | `/api/meal-plan` | Generate, inspect, or export 7-day meal plans |
+| `GET` / `POST` | `/api/favorites`, `/api/ratings`, `/api/cooking-history`, `/api/analytics` | Track user taste feedback and dashboard metrics |
