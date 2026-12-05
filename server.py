@@ -3,6 +3,7 @@ FastAPI REST API Backend for FlavorCraft React App.
 Connects the React UI to the local SQLite database and Hybrid Recommendation Engine.
 """
 
+import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -21,11 +22,14 @@ from models.recommender import HybridRecommender
 
 app = FastAPI(title="FlavorCraft Recipe API", version="2.0.0")
 
-# Enable CORS for local Vite dev server
+# Enable CORS (configure CORS_ORIGINS env var in production if needed)
+raw_origins = os.environ.get("CORS_ORIGINS", "*").strip()
+allow_origins = ["*"] if raw_origins == "*" else [o.strip() for o in raw_origins.split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=allow_origins,
+    allow_credentials=(raw_origins != "*"),
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -110,6 +114,15 @@ class CookHistoryAdd(BaseModel):
 
 
 # ---------------- API Endpoints ----------------
+
+@app.get("/api/health")
+def health_check():
+    return {
+        "status": "ok",
+        "recipes_loaded": int(len(recipes_df)),
+        "embedding_mode": "sentence-transformers" if recommender.use_sentence_transformers else "tfidf",
+    }
+
 
 @app.get("/api/profile")
 def get_user_profile():
@@ -447,6 +460,7 @@ if FRONTEND_DIST.exists():
 
 
 if __name__ == "__main__":
-    import os
     host = os.environ.get("FLAVORCRAFT_HOST", "0.0.0.0")
-    uvicorn.run("server:app", host=host, port=8000, reload=True)
+    port = int(os.environ.get("PORT", 8000))
+    is_prod = bool(os.environ.get("RENDER") or os.environ.get("PORT"))
+    uvicorn.run("server:app", host=host, port=port, reload=not is_prod)

@@ -1,0 +1,4 @@
+# Optional dense semantic embeddings (requires ~2GB+ RAM/disk for PyTorch).
+# Not included in requirements.txt so free-tier cloud deploys (e.g. Render 512MB) stay lightweight.
+-r requirements.txt
+sentence-transformers>=2.2.0

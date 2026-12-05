@@ -12,12 +12,18 @@ Handles local storage for:
 """
 
 import json
+import os
 import sqlite3
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "recommender.db"
+DEFAULT_DB_PATH = Path(
+    os.environ.get(
+        "FLAVORCRAFT_DB_PATH",
+        str(Path(__file__).resolve().parent.parent / "data" / "recommender.db"),
+    )
+)
 
 
 class Database:
@@ -29,10 +35,11 @@ class Database:
         self.init_tables()
 
     def get_connection(self) -> sqlite3.Connection:
-        """Returns a connection with dictionary-like row factory."""
-        conn = sqlite3.connect(str(self.db_path))
+        """Returns a connection with dictionary-like row factory and WAL concurrency."""
+        conn = sqlite3.connect(str(self.db_path), timeout=15.0)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
+        conn.execute("PRAGMA journal_mode = WAL;")
         return conn
 
     def init_tables(self) -> None:

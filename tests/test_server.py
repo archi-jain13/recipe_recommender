@@ -17,6 +17,7 @@ from server import (
     get_favorites,
     get_analytics,
     get_recipe_detail,
+    health_check,
     RecommendRequest,
     PantryItemAdd,
     ShoppingItemAdd,
@@ -91,3 +92,10 @@ def test_recipe_detail_endpoint():
     assert str(detail["recipe"]["id"]) == rid
     assert "matched_ingredients" in detail["recipe"]
     assert "missing_ingredients" in detail["recipe"]
+
+
+def test_health_endpoint():
+    res = health_check()
+    assert res["status"] == "ok"
+    assert res["recipes_loaded"] > 0
+    assert res["embedding_mode"] in ("tfidf", "sentence-transformers")

@@ -5,7 +5,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-Local-003B57?style=flat-square&logo=sqlite&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-32%20Passing-22C55E?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-33%20Passing-22C55E?style=flat-square)
 
 **FlavorCraft** is a local-first recipe recommendation engine and culinary planner built with a **React + Vite** frontend, a **FastAPI** REST backend, **SQLite** persistence, and a **scikit-learn** hybrid ranking pipeline.
 
@@ -56,7 +56,11 @@ recipe-recommender/
 ├── server.py                     # FastAPI REST API + static React asset server
 ├── data_prep.py                  # Automated Kaggle ETL (Food.com & Indian Food 101)
 ├── meal_planner.py               # 7-day meal planner & consolidated grocery generator
-├── requirements.txt              # Python backend & ML dependencies
+├── requirements.txt              # Lightweight production Python dependencies (Render-safe)
+├── requirements-embeddings.txt   # Optional Sentence-Transformers / PyTorch dependencies
+├── Dockerfile                    # Multi-stage Node 20 + Python 3.12 production container
+├── render.yaml                   # Render Blueprint specification
+├── build.sh                      # Native Python Render build script alternative
 ├── run_react_app.bat             # 1-click production launcher (Port 8000)
 ├── run_frontend_dev.bat          # 1-click Vite dev launcher with /api proxy (Port 5173)
 │
@@ -127,6 +131,24 @@ Run `python server.py` in one terminal and `npm run dev` inside `frontend/` (or 
 
 ---
 
+## Deploy on Render
+
+FlavorCraft includes a multi-stage `Dockerfile` and `render.yaml` Blueprint configured for Render's **Free Tier** (lightweight sparse TF-IDF mode stays well under 512 MB RAM).
+
+### Option A: One-Click Blueprint (`render.yaml`)
+1. Push your repository to GitHub.
+2. In the [Render Dashboard](https://dashboard.render.com/), click **New + -> Blueprint** and select this repository.
+3. Render reads `render.yaml`, builds the React frontend + Python FastAPI backend inside Docker, and verifies `/api/health`.
+
+### Option B: Manual Web Service
+- **Runtime**: `Docker` (recommended) or `Python 3`
+- **Build Command** *(if using Python 3 runtime)*: `./build.sh`
+- **Start Command**: `uvicorn server:app --host 0.0.0.0 --port $PORT`
+- **Health Check Path**: `/api/health`
+- **Optional Persistent SQLite**: If you attach a Render Persistent Disk at `/var/data`, set `FLAVORCRAFT_DB_PATH=/var/data/recommender.db` in Environment Variables so pantry items and favorites persist across redeploys.
+
+---
+
 ## Rebuilding the Dataset from Kaggle (Optional)
 
 The repository includes a pre-built 5,132-recipe sample (`data/recipes.parquet`). To regenerate or expand to the full ~230k Food.com dataset:
@@ -143,7 +165,7 @@ The repository includes a pre-built 5,132-recipe sample (`data/recipes.parquet`)
 
 | Suite | Command | Scope |
 | :--- | :--- | :--- |
-| **Backend Tests** | `python -m pytest tests/ -v` | 28 tests covering ETL, SQLite CRUD, safety/allergy filters, scoring, meal planning & API endpoints |
+| **Backend Tests** | `python -m pytest tests/ -v` | 29 tests covering ETL, SQLite CRUD, safety/allergy filters, scoring, meal planning & API endpoints |
 | **Frontend Tests** | `cd frontend && npm test` | 4 Vitest + Testing Library tests covering macros, fraction scaling, chips & modal controls |
 | **Frontend Lint** | `cd frontend && npm run lint` | `oxlint` static analysis across all React source files |
 | **Frontend Build** | `cd frontend && npm run build` | Production Vite bundle verification |
@@ -154,6 +176,7 @@ The repository includes a pre-built 5,132-recipe sample (`data/recipes.parquet`)
 
 | Method | Endpoint | Purpose |
 | :--- | :--- | :--- |
+| `GET` | `/api/health` | Render/container health check (`status`, `recipes_loaded`, `embedding_mode`) |
 | `GET` / `POST` | `/api/profile` | Read or update dietary, cuisine, calorie, prep-time, allergy, theme & model settings |
 | `POST` | `/api/recommend` | Run hybrid pantry + query recommendations |
 | `GET` | `/api/for-you` | Personalized Taste Muse feed |

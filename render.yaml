@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: flavorcraft-recipe-recommender
+    runtime: docker
+    plan: free
+    region: oregon
+    autoDeploy: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: FLAVORCRAFT_DB_PATH
+        # If you upgrade to a paid plan and attach a Persistent Disk at /var/data,
+        # change this to /var/data/recommender.db to persist pantry & favorites across redeploys.
+        value: "/app/data/recommender.db"
