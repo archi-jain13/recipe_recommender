@@ -111,6 +111,7 @@ class CookHistoryAdd(BaseModel):
     recipe_name: str
     notes: Optional[str] = None
     servings: int = 2
+    cooked_date: Optional[str] = None
 
 
 # ---------------- API Endpoints ----------------
@@ -362,7 +363,7 @@ def get_favorites():
 
 @app.post("/api/cooking-history")
 def add_cooking_history(payload: CookHistoryAdd):
-    db.log_cooking(payload.recipe_id, payload.recipe_name, payload.notes, payload.servings)
+    db.log_cooking(payload.recipe_id, payload.recipe_name, payload.notes, payload.servings, payload.cooked_date)
     return {"status": "logged"}
 
 
@@ -408,11 +409,13 @@ def get_analytics():
     favorites = db.get_favorites()
     history = db.get_cooking_history()
 
-    # Cuisines
+    # Cuisines (from favorites + looking up cooked recipes in dataset)
+    cuisine_lookup = dict(zip(recommender.df["id"].astype(str), recommender.df["cuisine"].fillna("")))
     cuisines = [f.get("cuisine") for f in favorites if f.get("cuisine")]
     for h in history:
-        if h.get("cuisine"):
-            cuisines.append(h.get("cuisine"))
+        c = h.get("cuisine") or cuisine_lookup.get(str(h.get("recipe_id")), "")
+        if c:
+            cuisines.append(c)
     cuisine_counts = pd.Series(cuisines).value_counts().to_dict() if cuisines else {}
 
     # Star distribution

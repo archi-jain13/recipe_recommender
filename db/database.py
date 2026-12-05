@@ -305,18 +305,6 @@ class Database:
                 (days_left, ingredient.strip())
             )
             conn.commit()
-            return False
-        now = datetime.now().isoformat()
-        try:
-            with self.get_connection() as conn:
-                conn.execute(
-                    "INSERT INTO pantry (ingredient, category, added_at) VALUES (?, ?, ?)",
-                    (ing_clean, category, now),
-                )
-                conn.commit()
-            return True
-        except sqlite3.IntegrityError:
-            return False
 
     def remove_pantry_item(self, ingredient: str) -> None:
         """Deletes an item from the pantry."""
@@ -452,9 +440,16 @@ class Database:
 
     # ---------------- COOKING HISTORY ----------------
 
-    def log_cooking(self, recipe_id: str, recipe_name: str, notes: Optional[str] = None, servings: int = 2) -> None:
-        """Logs that the user cooked this recipe today."""
-        now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    def log_cooking(
+        self,
+        recipe_id: str,
+        recipe_name: str,
+        notes: Optional[str] = None,
+        servings: int = 2,
+        cooked_date: Optional[str] = None,
+    ) -> None:
+        """Logs that the user cooked this recipe today (or at an explicit timestamp)."""
+        now = cooked_date or datetime.now().strftime("%Y-%m-%d %H:%M")
         with self.get_connection() as conn:
             conn.execute(
                 """

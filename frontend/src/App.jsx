@@ -35,6 +35,16 @@ import {
 } from 'lucide-react';
 import { API_BASE } from './api';
 import { AVAILABLE_CUISINES, PANTRY_CATEGORIES } from './utils/nutrition';
+import {
+  STORAGE_KEYS,
+  computeLocalAnalyticsFallback,
+  readLocal,
+  saveLocalFavorite,
+  saveLocalHistoryEntry,
+  saveLocalRating,
+  syncLocalFromServer,
+  writeLocal
+} from './utils/storage';
 import RecipeSkeletonGrid from './components/RecipeSkeletonGrid';
 import RecipeCard from './components/RecipeCard';
 import RecipeDetailModal from './components/RecipeDetailModal';
@@ -132,9 +142,12 @@ export default function App() {
     try {
       const res = await fetch(`${API_BASE}/api/pantry`);
       const data = await res.json();
-      setPantryItems(data.items || []);
+      const items = data.items || [];
+      setPantryItems(items);
+      syncLocalFromServer({ pantry: items });
+      return items;
     } catch {
-      // Ignore transient network errors
+      return [];
     }
   }, []);
 
@@ -164,6 +177,7 @@ export default function App() {
       const data = await res.json();
       const favs = data.favorites || [];
       setFavorites(favs);
+      syncLocalFromServer({ favorites: favs });
       return favs;
     } catch {
       return [];
@@ -194,15 +208,22 @@ export default function App() {
 
   const fetchAnalytics = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/analytics`);
+      const [res, histRes, ratRes] = await Promise.all([
+        fetch(`${API_BASE}/api/analytics`),
+        fetch(`${API_BASE}/api/cooking-history`),
+        fetch(`${API_BASE}/api/ratings`)
+      ]);
       const data = await res.json();
-      setAnalytics(data);
-
-      const histRes = await fetch(`${API_BASE}/api/cooking-history`);
       const histData = await histRes.json();
-      setHistory(histData.history || []);
+      const ratData = await ratRes.json();
+      const histList = histData.history || [];
+      const ratList = ratData.ratings || [];
+
+      setAnalytics(data);
+      setHistory(histList);
+      syncLocalFromServer({ ratings: ratList, history: histList });
     } catch {
-      // Ignore transient network errors
+      setAnalytics((prev) => prev || computeLocalAnalyticsFallback());
     }
   }, []);
 
@@ -247,16 +268,130 @@ export default function App() {
     }
   }, []);
 
+  // Bootstrap session: restore persisted browser state if ephemeral host (e.g. Render Free) reset DB
+  const bootstrapAndSync = useCallback(async () => {
+    try {
+      const [ratRes, favRes, histRes, panRes, profRes] = await Promise.all([
+        fetch(`${API_BASE}/api/ratings`),
+        fetch(`${API_BASE}/api/favorites`),
+        fetch(`${API_BASE}/api/cooking-history`),
+        fetch(`${API_BASE}/api/pantry`),
+        fetch(`${API_BASE}/api/profile`)
+      ]);
+
+      const serverRatings = (await ratRes.json()).ratings || [];
+      const serverFavs = (await favRes.json()).favorites || [];
+      const serverHistory = (await histRes.json()).history || [];
+      const serverPantry = (await panRes.json()).items || [];
+      const serverProfile = await profRes.json();
+
+      const localRatings = readLocal(STORAGE_KEYS.ratings, []);
+      const localFavs = readLocal(STORAGE_KEYS.favorites, []);
+      const localHistory = readLocal(STORAGE_KEYS.history, []);
+      const localPantry = readLocal(STORAGE_KEYS.pantry, []);
+      const localProfile = readLocal(STORAGE_KEYS.profile, null);
+
+      const serverLooksReset =
+        serverRatings.length === 0 &&
+        serverFavs.length === 0 &&
+        serverHistory.length === 0 &&
+        serverPantry.length === 0;
+
+      if (serverRatings.length === 0 && localRatings.length > 0) {
+        for (const r of localRatings) {
+          await fetch(`${API_BASE}/api/ratings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              recipe_id: String(r.recipe_id),
+              recipe_name: r.recipe_name,
+              rating: Number(r.rating)
+            })
+          });
+        }
+      }
+
+      if (serverFavs.length === 0 && localFavs.length > 0) {
+        for (const f of localFavs) {
+          await fetch(`${API_BASE}/api/favorites/toggle`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              recipe_id: String(f.recipe_id),
+              recipe_name: f.recipe_name,
+              cuisine: f.cuisine || '',
+              diet: f.diet || ''
+            })
+          });
+        }
+      }
+
+      if (serverHistory.length === 0 && localHistory.length > 0) {
+        // Replay oldest-first so newest entries keep highest IDs
+        for (const h of [...localHistory].reverse()) {
+          await fetch(`${API_BASE}/api/cooking-history`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              recipe_id: String(h.recipe_id),
+              recipe_name: h.recipe_name,
+              servings: h.servings || 2,
+              cooked_date: h.cooked_date
+            })
+          });
+        }
+      }
+
+      if (serverPantry.length === 0 && localPantry.length > 0) {
+        for (const p of localPantry) {
+          await fetch(`${API_BASE}/api/pantry`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ingredient: p.ingredient,
+              category: p.category || 'Pantry Staples',
+              days_left: p.days_left ?? null,
+              use_first: Boolean(p.use_first)
+            })
+          });
+        }
+      }
+
+      if (serverLooksReset && localProfile) {
+        await fetch(`${API_BASE}/api/profile`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(localProfile)
+        });
+      } else if (serverProfile) {
+        syncLocalFromServer({
+          ratings: serverRatings,
+          favorites: serverFavs,
+          history: serverHistory,
+          pantry: serverPantry,
+          profile: serverProfile
+        });
+      }
+    } catch {
+      // Fallback gracefully if server is waking up
+    }
+
+    await Promise.all([
+      fetchProfile(),
+      fetchPantry(),
+      fetchIngredients(),
+      fetchShoppingList(),
+      fetchMealPlan(),
+      fetchFavorites(),
+      fetchAnalytics()
+    ]);
+    await searchRecipes();
+  }, [fetchProfile, fetchPantry, fetchIngredients, fetchShoppingList, fetchMealPlan, fetchFavorites, fetchAnalytics, searchRecipes]);
+
   // Initial Data Fetch & Recommendations (runs once on mount)
   useEffect(() => {
     const timer = setTimeout(() => {
-      void fetchProfile();
-      void fetchPantry();
-      void fetchIngredients();
-      void fetchShoppingList();
-      void fetchMealPlan();
-      void fetchFavorites();
-      void searchRecipes();
+      void bootstrapAndSync();
     }, 0);
     return () => clearTimeout(timer);
     // Intentionally runs only on initial mount
@@ -337,7 +472,9 @@ export default function App() {
           diet: recipe.diet || ''
         })
       });
+      if (!res.ok) throw new Error('Favorite update failed');
       const data = await res.json();
+      saveLocalFavorite(recipe, data.is_favorite);
       setRecipes((prev) =>
         prev.map((r) => (String(r.id) === String(recipe.id) ? { ...r, is_favorite: data.is_favorite } : r))
       );
@@ -345,6 +482,7 @@ export default function App() {
         data.is_favorite ? prev : prev.filter((r) => String(r.id) !== String(recipe.id))
       );
       void fetchFavorites();
+      void fetchAnalytics();
       showToast(data.is_favorite ? 'Added to saved favorites' : 'Removed from favorites');
     } catch {
       showToast('Could not update favorites');
@@ -353,15 +491,23 @@ export default function App() {
 
   const logCooking = async (recipe) => {
     try {
-      await fetch(`${API_BASE}/api/cooking-history`, {
+      const servingsUsed = recipeServings || 2;
+      const res = await fetch(`${API_BASE}/api/cooking-history`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           recipe_id: String(recipe.id),
           recipe_name: recipe.name,
-          servings: recipeServings || 2
+          servings: servingsUsed
         })
       });
+      if (!res.ok) throw new Error('Cooking log failed');
+      saveLocalHistoryEntry({
+        recipe_id: String(recipe.id),
+        recipe_name: recipe.name,
+        servings: servingsUsed
+      });
+      void fetchAnalytics();
       showToast(`Logged ${recipe.name} to cooking diary`);
     } catch {
       showToast('Could not log cooking history');
@@ -370,22 +516,26 @@ export default function App() {
 
   const rateRecipe = async (recipe, rating) => {
     try {
-      await fetch(`${API_BASE}/api/ratings`, {
+      const numRating = parseInt(rating, 10);
+      const res = await fetch(`${API_BASE}/api/ratings`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           recipe_id: String(recipe.id),
           recipe_name: recipe.name,
-          rating: parseInt(rating, 10)
+          rating: numRating
         })
       });
+      if (!res.ok) throw new Error('Rating save failed');
+      saveLocalRating(recipe.id, recipe.name, numRating);
       setRecipes((prev) =>
-        prev.map((r) => (String(r.id) === String(recipe.id) ? { ...r, user_rating: rating } : r))
+        prev.map((r) => (String(r.id) === String(recipe.id) ? { ...r, user_rating: numRating } : r))
       );
       setFavoriteCards((prev) =>
-        prev.map((r) => (String(r.id) === String(recipe.id) ? { ...r, user_rating: rating } : r))
+        prev.map((r) => (String(r.id) === String(recipe.id) ? { ...r, user_rating: numRating } : r))
       );
-      showToast(`Rated ${rating} stars. Taste vector updated.`);
+      void fetchAnalytics();
+      showToast(`Rated ${numRating} stars. Taste vector updated.`);
     } catch {
       showToast('Could not save rating');
     }
@@ -641,15 +791,18 @@ export default function App() {
     e.preventDefault();
     try {
       const calNum = profile.calorie_limit ? parseInt(profile.calorie_limit, 10) : null;
-      await fetch(`${API_BASE}/api/profile`, {
+      const payload = {
+        ...profile,
+        calorie_limit: Number.isFinite(calNum) && calNum > 0 ? calNum : null,
+        theme
+      };
+      const res = await fetch(`${API_BASE}/api/profile`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...profile,
-          calorie_limit: Number.isFinite(calNum) && calNum > 0 ? calNum : null,
-          theme
-        })
+        body: JSON.stringify(payload)
       });
+      if (!res.ok) throw new Error('Profile save failed');
+      writeLocal(STORAGE_KEYS.profile, payload);
       showToast('Preferences saved successfully');
     } catch {
       showToast('Could not save preferences');

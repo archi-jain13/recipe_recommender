@@ -4,6 +4,12 @@ import { describe, it, expect, vi } from 'vitest';
 import RecipeCard from '../components/RecipeCard';
 import RecipeDetailModal from '../components/RecipeDetailModal';
 import { estimateMacros, scaleIngredientQuantity } from '../utils/nutrition';
+import {
+  computeLocalAnalyticsFallback,
+  saveLocalFavorite,
+  saveLocalHistoryEntry,
+  saveLocalRating
+} from '../utils/storage';
 
 const sampleRecipe = {
   id: 'food-101',
@@ -91,5 +97,25 @@ describe('RecipeDetailModal scaling', () => {
     expect(moveButtons.length).toBeGreaterThan(0);
     fireEvent.click(moveButtons[0]);
     expect(onQuickAdd).toHaveBeenCalled();
+  });
+});
+
+describe('Local taste diary persistence', () => {
+  it('persists ratings, favorites, and cooking history across resets', () => {
+    window.localStorage.clear();
+    saveLocalRating('food-101', 'Creamy Tomato Pasta', 5);
+    saveLocalRating('food-102', 'Paneer Tikka', 4);
+    saveLocalFavorite(sampleRecipe, true);
+    saveLocalHistoryEntry({ recipe_id: 'food-101', recipe_name: 'Creamy Tomato Pasta', servings: 2 });
+
+    const summary = computeLocalAnalyticsFallback();
+    expect(summary.rated_count).toBe(2);
+    expect(summary.favorites_count).toBe(1);
+    expect(summary.history_count).toBe(1);
+    expect(summary.avg_user_rating).toBe(4.5);
+
+    // Unfavoriting updates persisted favorites cleanly
+    saveLocalFavorite(sampleRecipe, false);
+    expect(computeLocalAnalyticsFallback().favorites_count).toBe(0);
   });
 });
